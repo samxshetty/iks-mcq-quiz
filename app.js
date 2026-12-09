@@ -1743,78 +1743,46 @@ class IKSQuizApp {
   }
 ];
 
+        this.mode = 'mock';
         this.currentQuestions = [];
         this.currentQuestionIndex = 0;
         this.answers = {};
-        this.timeRemaining = 60 * 60; 
+        this.submitted = {};
+        this.timeRemaining = 60 * 60;
         this.timer = null;
         this.startTime = null;
         this.studentName = '';
 
-        // Initialize after DOM is ready
         this.initializeEventListeners();
     }
 
+    $(id) { return document.getElementById(id); }
+
     initializeEventListeners() {
-        // Wait for DOM elements to be available
-        const startBtn = document.getElementById('startQuizBtn');
-        const adminBtn = document.getElementById('adminLoginBtn');
-        
-        if (startBtn) {
-            startBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                this.startQuiz();
-            });
-        }
+        this.$('startQuizBtn').addEventListener('click', (e) => { e.preventDefault(); this.startQuiz(); });
 
-        if (adminBtn) {
-            adminBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                this.showAdminModal();
-            });
-        }
+        document.querySelectorAll('.mode-card').forEach(card => {
+            card.addEventListener('click', () => this.selectMode(card.dataset.mode));
+        });
 
-        const prevBtn = document.getElementById('prevBtn');
-        const nextBtn = document.getElementById('nextBtn');
-        const submitBtn = document.getElementById('submitBtn');
+        this.$('prevBtn').addEventListener('click', () => this.previousQuestion());
+        this.$('nextBtn').addEventListener('click', () => this.onNextClick());
+        this.$('submitBtn').addEventListener('click', () => this.submitQuiz());
+        this.$('reviewAnswersBtn').addEventListener('click', () => this.showReview());
+        this.$('newQuizBtn').addEventListener('click', () => this.newQuiz());
+        this.$('backToResultsBtn').addEventListener('click', () => this.showScreen('resultsScreen'));
 
-        if (prevBtn) prevBtn.addEventListener('click', () => this.previousQuestion());
-        if (nextBtn) nextBtn.addEventListener('click', () => this.nextQuestion());
-        if (submitBtn) submitBtn.addEventListener('click', () => this.submitQuiz());
+        const nameInput = this.$('studentName');
+        nameInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') this.startQuiz(); });
+    }
 
-        const reviewBtn = document.getElementById('reviewAnswersBtn');
-        const newQuizBtn = document.getElementById('newQuizBtn');
-
-        if (reviewBtn) reviewBtn.addEventListener('click', () => this.showReview());
-        if (newQuizBtn) newQuizBtn.addEventListener('click', () => this.newQuiz());
-
-        const backBtn = document.getElementById('backToResultsBtn');
-        if (backBtn) backBtn.addEventListener('click', () => this.showResults());
-
-        const adminLoginSubmit = document.getElementById('adminLoginSubmit');
-        const adminModalClose = document.getElementById('adminModalClose');
-        const logoutBtn = document.getElementById('logoutBtn');
-        const exportBtn = document.getElementById('exportBtn');
-
-        if (adminLoginSubmit) adminLoginSubmit.addEventListener('click', () => this.adminLogin());
-        if (adminModalClose) adminModalClose.addEventListener('click', () => this.hideAdminModal());
-        if (logoutBtn) logoutBtn.addEventListener('click', () => this.adminLogout());
-        if (exportBtn) exportBtn.addEventListener('click', () => this.exportCSV());
-
-        // Handle name input
-        const nameInput = document.getElementById('studentName');
-        if (nameInput) {
-            nameInput.addEventListener('keypress', (e) => {
-                if (e.key === 'Enter') {
-                    this.startQuiz();
-                }
-            });
-            
-            // Ensure input focus works properly
-            nameInput.addEventListener('click', () => {
-                nameInput.focus();
-            });
-        }
+    selectMode(mode) {
+        this.mode = mode;
+        document.querySelectorAll('.mode-card').forEach(card => {
+            const on = card.dataset.mode === mode;
+            card.classList.toggle('selected', on);
+            card.setAttribute('aria-pressed', on);
+        });
     }
 
     shuffleArray(array) {
@@ -1828,152 +1796,164 @@ class IKSQuizApp {
 
     shuffleQuestionOptions(question) {
         const shuffled = { ...question };
-        const optionsWithIndex = question.options.map((option, index) => ({ option, originalIndex: index }));
-        const shuffledOptions = this.shuffleArray(optionsWithIndex);
-        
-        shuffled.options = shuffledOptions.map(item => item.option);
-        shuffled.correct = shuffledOptions.findIndex(item => item.originalIndex === question.correct);
-        
+        const withIndex = question.options.map((option, index) => ({ option, originalIndex: index }));
+        const opts = this.shuffleArray(withIndex);
+        shuffled.options = opts.map(item => item.option);
+        shuffled.correct = opts.findIndex(item => item.originalIndex === question.correct);
         return shuffled;
     }
 
-    prepareRandomQuestions() {
-        const shuffledQuestions = this.shuffleArray(this.questions);
-        const selectedQuestions = shuffledQuestions.slice(0, 100);
-        
-        this.currentQuestions = selectedQuestions.map(q => this.shuffleQuestionOptions(q));
-        
-        this.currentQuestions = this.shuffleArray(this.currentQuestions);
+    prepareQuestions() {
+        const pool = this.shuffleArray(this.questions);
+        const chosen = this.mode === 'mock' ? pool.slice(0, 100) : pool;
+        this.currentQuestions = chosen.map(q => this.shuffleQuestionOptions(q));
     }
 
     startQuiz() {
-        const nameInput = document.getElementById('studentName');
-        
-        if (!nameInput || !nameInput.value.trim()) {
+        const nameInput = this.$('studentName');
+        if (!nameInput.value.trim()) {
             alert('Please enter your name before starting the quiz.');
-            if (nameInput) nameInput.focus();
+            nameInput.focus();
             return;
         }
 
         this.studentName = nameInput.value.trim();
-        this.prepareRandomQuestions();
+        this.prepareQuestions();
         this.currentQuestionIndex = 0;
         this.answers = {};
-        this.timeRemaining = 60 * 60;
+        this.submitted = {};
         this.startTime = Date.now();
+
+        const rapid = this.mode === 'rapid';
+        this.$('timer').classList.remove('warning');
+        this.$('timer').style.display = rapid ? 'none' : '';
+        this.$('prevBtn').style.display = rapid ? 'none' : '';
+        this.$('modeIndicator').textContent = rapid ? '⚡ Rapid Practice' : '📝 Exam Mode';
+        this.$('shuffleIndicator').textContent = rapid ? '🎲 All Questions Shuffled' : '🎲 Random 100 · Options Shuffled';
+        this.$('submitBtn').textContent = rapid ? 'Finish' : 'Submit Quiz';
 
         this.showScreen('quizScreen');
         this.displayQuestion();
-        this.startTimer();
+
+        if (rapid) {
+            if (this.timer) clearInterval(this.timer);
+        } else {
+            this.timeRemaining = 60 * 60;
+            this.updateTimerDisplay();
+            this.startTimer();
+        }
     }
 
     startTimer() {
-        if (this.timer) {
-            clearInterval(this.timer);
-        }
-        
+        if (this.timer) clearInterval(this.timer);
         this.timer = setInterval(() => {
             this.timeRemaining--;
             this.updateTimerDisplay();
-
-            if (this.timeRemaining <= 5 * 60) { // 5 minutes warning
-                const timerElement = document.getElementById('timer');
-                if (timerElement) {
-                    timerElement.classList.add('warning');
-                }
-            }
-
-            if (this.timeRemaining <= 0) {
-                this.submitQuiz();
-            }
+            if (this.timeRemaining <= 5 * 60) this.$('timer').classList.add('warning');
+            if (this.timeRemaining <= 0) this.submitQuiz();
         }, 1000);
     }
 
     updateTimerDisplay() {
-        const timerElement = document.getElementById('timer');
-        if (timerElement) {
-            const minutes = Math.floor(this.timeRemaining / 60);
-            const seconds = this.timeRemaining % 60;
-            timerElement.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
-        }
+        const m = Math.floor(this.timeRemaining / 60);
+        const s = this.timeRemaining % 60;
+        this.$('timer').textContent = `${m}:${s.toString().padStart(2, '0')}`;
     }
 
     displayQuestion() {
+        const rapid = this.mode === 'rapid';
+        const total = this.currentQuestions.length;
         const question = this.currentQuestions[this.currentQuestionIndex];
-        const questionNumber = this.currentQuestionIndex + 1;
+        const number = this.currentQuestionIndex + 1;
+        const locked = rapid && this.submitted[question.id];
 
-        // Update question counter
-        const counterElement = document.getElementById('questionCounter');
-        if (counterElement) {
-            counterElement.textContent = `Question ${questionNumber} of 100`;
-        }
+        this.$('questionCounter').textContent = `Question ${number} of ${total}`;
+        this.$('questionText').textContent = question.question;
 
-        // Update question text
-        const questionTextElement = document.getElementById('questionText');
-        if (questionTextElement) {
-            questionTextElement.textContent = question.question;
-        }
+        const container = this.$('optionsContainer');
+        container.innerHTML = '';
 
-        // Update options
-        const optionsContainer = document.getElementById('optionsContainer');
-        if (optionsContainer) {
-            optionsContainer.innerHTML = '';
+        question.options.forEach((option, index) => {
+            const div = document.createElement('div');
+            div.className = 'option';
 
-            question.options.forEach((option, index) => {
-                const optionDiv = document.createElement('div');
-                optionDiv.className = 'option';
-                
-                const radio = document.createElement('input');
-                radio.type = 'radio';
-                radio.name = 'answer';
-                radio.value = index;
-                radio.id = `option${index}`;
+            const radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = 'answer';
+            radio.id = `option${index}`;
+            radio.disabled = !!locked;
 
-                const label = document.createElement('label');
-                label.htmlFor = `option${index}`;
-                label.textContent = option;
+            const label = document.createElement('label');
+            label.htmlFor = radio.id;
+            label.textContent = option;
 
-                optionDiv.appendChild(radio);
-                optionDiv.appendChild(label);
+            div.appendChild(radio);
+            div.appendChild(label);
 
-                if (this.answers[question.id] === index) {
+            if (this.answers[question.id] === index) {
+                radio.checked = true;
+                div.classList.add('selected');
+            }
+
+            if (locked) {
+                div.classList.add('locked');
+                if (index === question.correct) div.classList.add('correct-answer');
+                else if (index === this.answers[question.id]) div.classList.add('wrong-answer');
+            } else {
+                div.addEventListener('click', () => {
+                    container.querySelectorAll('.option').forEach(o => o.classList.remove('selected'));
+                    div.classList.add('selected');
                     radio.checked = true;
-                    optionDiv.classList.add('selected');
-                }
-
-                optionDiv.addEventListener('click', () => {
-                    optionsContainer.querySelectorAll('.option').forEach(opt => {
-                        opt.classList.remove('selected');
-                    });
-                    
-                    optionDiv.classList.add('selected');
-                    radio.checked = true;
-                    
                     this.answers[question.id] = index;
+                    if (rapid) {
+                        this.submitted[question.id] = true;
+                        this.displayQuestion();
+                    }
                 });
+            }
+            container.appendChild(div);
+        });
 
-                optionsContainer.appendChild(optionDiv);
-            });
+        this.$('progressBar').style.width = `${(number / total) * 100}%`;
+
+        const prevBtn = this.$('prevBtn');
+        const nextBtn = this.$('nextBtn');
+        const submitBtn = this.$('submitBtn');
+
+        if (rapid) {
+            this.updateRapidScore();
+            const last = number === total;
+            nextBtn.textContent = last ? 'See Results' : 'Next →';
+            nextBtn.disabled = !locked;
+            nextBtn.style.display = 'block';
+            submitBtn.style.display = 'block';
+        } else {
+            prevBtn.disabled = number === 1;
+            nextBtn.textContent = 'Next →';
+            nextBtn.disabled = false;
+            nextBtn.style.display = number === total ? 'none' : 'block';
+            submitBtn.style.display = number === total ? 'block' : 'none';
         }
+    }
 
-        const progressBar = document.getElementById('progressBar');
-        if (progressBar) {
-            const progress = (questionNumber / 100) * 100;
-            progressBar.style.width = `${progress}%`;
-        }
+    updateRapidScore() {
+        let c = 0, w = 0;
+        this.currentQuestions.forEach(q => {
+            if (this.submitted[q.id]) (this.answers[q.id] === q.correct) ? c++ : w++;
+        });
+        this.$('questionCounter').textContent += `  ·  ✅ ${c}  ❌ ${w}`;
+    }
 
-        const prevBtn = document.getElementById('prevBtn');
-        const nextBtn = document.getElementById('nextBtn');
-        const submitBtn = document.getElementById('submitBtn');
+    onNextClick() {
+        if (this.mode === 'mock') return this.nextQuestion();
 
-        if (prevBtn) prevBtn.disabled = questionNumber === 1;
-        
-        if (nextBtn) {
-            nextBtn.style.display = questionNumber === 100 ? 'none' : 'block';
-        }
-        
-        if (submitBtn) {
-            submitBtn.style.display = questionNumber === 100 ? 'block' : 'none';
+        const question = this.currentQuestions[this.currentQuestionIndex];
+        if (!this.submitted[question.id]) return;
+        if (this.currentQuestionIndex < this.currentQuestions.length - 1) {
+            this.currentQuestionIndex++;
+            this.displayQuestion();
+        } else {
+            this.submitQuiz();
         }
     }
 
@@ -1991,312 +1971,87 @@ class IKSQuizApp {
         }
     }
 
-    submitQuiz() {
-        if (this.timer) {
-            clearInterval(this.timer);
-        }
-
-        const endTime = Date.now();
-        const timeTaken = Math.floor((endTime - this.startTime) / 1000);
-
-        let correct = 0;
-        let wrong = 0;
-        let unanswered = 0;
-
-        this.currentQuestions.forEach(question => {
-            if (this.answers.hasOwnProperty(question.id)) {
-                if (this.answers[question.id] === question.correct) {
-                    correct++;
-                } else {
-                    wrong++;
-                }
-            } else {
-                unanswered++;
-            }
+    tally() {
+        const rapid = this.mode === 'rapid';
+        let correct = 0, wrong = 0, unanswered = 0;
+        this.currentQuestions.forEach(q => {
+            const answered = rapid ? this.submitted[q.id] : this.answers.hasOwnProperty(q.id);
+            if (!answered) { if (!rapid) unanswered++; return; }
+            this.answers[q.id] === q.correct ? correct++ : wrong++;
         });
-
-        const scorePercentage = Math.round((correct / 100) * 100);
-
-        this.saveResult({
-            name: this.studentName,
-            score: scorePercentage,
-            correct: correct,
-            wrong: wrong,
-            unanswered: unanswered,
-            timeTaken: timeTaken,
-            date: new Date().toLocaleDateString(),
-            answers: { ...this.answers },
-            questions: [...this.currentQuestions]
-        });
-
-        this.displayResults(scorePercentage, correct, wrong, unanswered, timeTaken);
+        return { correct, wrong, unanswered };
     }
 
-    displayResults(scorePercentage, correct, wrong, unanswered, timeTaken) {
-        const elements = {
-            studentNameDisplay: document.getElementById('studentNameDisplay'),
-            scorePercentage: document.getElementById('scorePercentage'),
-            correctCount: document.getElementById('correctCount'),
-            wrongCount: document.getElementById('wrongCount'),
-            unansweredCount: document.getElementById('unansweredCount'),
-            timeTaken: document.getElementById('timeTaken')
-        };
+    submitQuiz() {
+        if (this.timer) clearInterval(this.timer);
+        const timeTaken = Math.floor((Date.now() - this.startTime) / 1000);
+        const { correct, wrong, unanswered } = this.tally();
+        const attempted = this.mode === 'rapid' ? correct + wrong : this.currentQuestions.length;
+        const pct = attempted ? Math.round((correct / attempted) * 100) : 0;
 
-        if (elements.studentNameDisplay) elements.studentNameDisplay.textContent = this.studentName;
-        if (elements.scorePercentage) elements.scorePercentage.textContent = `${scorePercentage}%`;
-        if (elements.correctCount) elements.correctCount.textContent = correct;
-        if (elements.wrongCount) elements.wrongCount.textContent = wrong;
-        if (elements.unansweredCount) elements.unansweredCount.textContent = unanswered;
+        this.$('studentNameDisplay').textContent = `${this.studentName} · ${this.mode === 'rapid' ? 'Rapid Practice' : 'Exam Mode'}`;
+        this.$('scorePercentage').textContent = `${pct}%`;
+        this.$('correctCount').textContent = correct;
+        this.$('wrongCount').textContent = wrong;
+        this.$('unansweredCount').textContent = unanswered;
+        this.$('unansweredCard').style.display = this.mode === 'rapid' ? 'none' : '';
+        this.$('reviewAnswersBtn').style.display = this.mode === 'rapid' ? 'none' : '';
+        this.$('newQuizBtn').textContent = this.mode === 'rapid' ? 'Back to Home' : 'New Random Quiz';
 
-        if (elements.timeTaken) {
-            const minutes = Math.floor(timeTaken / 60);
-            const seconds = timeTaken % 60;
-            elements.timeTaken.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
-        }
+        const m = Math.floor(timeTaken / 60), s = timeTaken % 60;
+        this.$('timeTaken').textContent = `${m}:${s.toString().padStart(2, '0')}`;
 
         this.showScreen('resultsScreen');
     }
 
     showReview() {
-        const reviewContainer = document.getElementById('reviewQuestions');
-        if (!reviewContainer) return;
-        
-        reviewContainer.innerHTML = '';
-
-        let correct = 0, wrong = 0, unanswered = 0;
-        
-        this.currentQuestions.forEach((question) => {
-            if (this.answers.hasOwnProperty(question.id)) {
-                if (this.answers[question.id] === question.correct) {
-                    correct++;
-                } else {
-                    wrong++;
-                }
-            } else {
-                unanswered++;
-            }
-        });
-
-        const summaryElements = {
-            reviewCorrectCount: document.getElementById('reviewCorrectCount'),
-            reviewWrongCount: document.getElementById('reviewWrongCount'),
-            reviewUnansweredCount: document.getElementById('reviewUnansweredCount')
-        };
-
-        if (summaryElements.reviewCorrectCount) summaryElements.reviewCorrectCount.textContent = correct;
-        if (summaryElements.reviewWrongCount) summaryElements.reviewWrongCount.textContent = wrong;
-        if (summaryElements.reviewUnansweredCount) summaryElements.reviewUnansweredCount.textContent = unanswered;
+        const container = this.$('reviewQuestions');
+        container.innerHTML = '';
+        const { correct, wrong, unanswered } = this.tally();
+        this.$('reviewCorrectCount').textContent = correct;
+        this.$('reviewWrongCount').textContent = wrong;
+        this.$('reviewUnansweredCount').textContent = unanswered;
 
         this.currentQuestions.forEach((question, index) => {
-            const reviewDiv = document.createElement('div');
-            reviewDiv.className = 'review-question';
+            const div = document.createElement('div');
+            div.className = 'review-question';
+            const user = this.answers[question.id];
+            const answered = user !== undefined;
+            const ok = user === question.correct;
+            div.classList.add(answered ? (ok ? 'correct' : 'wrong') : 'unanswered');
 
-            const userAnswer = this.answers[question.id];
-            const isCorrect = userAnswer === question.correct;
-            const isAnswered = userAnswer !== undefined;
-
-            if (isAnswered) {
-                reviewDiv.classList.add(isCorrect ? 'correct' : 'wrong');
-            } else {
-                reviewDiv.classList.add('unanswered');
-            }
-
-            reviewDiv.innerHTML = `
-                <div class="review-question-header">
-                    <span class="review-question-number">Question ${index + 1}</span>
-                    <span class="review-status">
-                        ${isAnswered ? (isCorrect ? '✅' : '❌') : '❓'}
-                    </span>
-                </div>
-                <div class="review-question-text">${question.question}</div>
-                <div class="review-options">
-                    ${question.options.map((option, optIndex) => {
-                        let className = 'review-option';
-                        if (optIndex === question.correct) {
-                            className += ' correct';
-                        } else if (optIndex === userAnswer && !isCorrect) {
-                            className += ' selected-wrong';
-                        }
-                        return `<div class="${className}">${String.fromCharCode(65 + optIndex)}. ${option}</div>`;
-                    }).join('')}
-                </div>
-            `;
-
-            reviewContainer.appendChild(reviewDiv);
+            const head = document.createElement('div');
+            head.className = 'review-question-header';
+            head.innerHTML = `<span class="review-question-number">Question ${index + 1}</span><span class="review-status">${answered ? (ok ? '✅' : '❌') : '❓'}</span>`;
+            const text = document.createElement('div');
+            text.className = 'review-question-text';
+            text.textContent = question.question;
+            const opts = document.createElement('div');
+            opts.className = 'review-options';
+            question.options.forEach((option, i) => {
+                const o = document.createElement('div');
+                o.className = 'review-option' + (i === question.correct ? ' correct' : (i === user && !ok ? ' selected-wrong' : ''));
+                o.textContent = `${String.fromCharCode(65 + i)}. ${option}`;
+                opts.appendChild(o);
+            });
+            div.append(head, text, opts);
+            container.appendChild(div);
         });
 
         this.showScreen('reviewScreen');
     }
 
-    showResults() {
-        this.showScreen('resultsScreen');
-    }
-
     newQuiz() {
-        const timerElement = document.getElementById('timer');
-        if (timerElement) {
-            timerElement.classList.remove('warning');
-        }
-        
-        const nameInput = document.getElementById('studentName');
-        if (nameInput) {
-            nameInput.value = '';
-        }
-        
+        if (this.timer) clearInterval(this.timer);
+        this.$('studentName').value = '';
         this.showScreen('welcomeScreen');
     }
 
-    saveResult(result) {
-        try {
-            let results = JSON.parse(localStorage.getItem('IKSQuizResults') || '[]');
-            results.push(result);
-            localStorage.setItem('IKSQuizResults', JSON.stringify(results));
-        } catch (error) {
-            console.error('Error saving result:', error);
-        }
-    }
-
-    showAdminModal() {
-    const modal = document.getElementById('adminModal');
-    if (modal) modal.classList.add('active');
-    }
-
-    hideAdminModal() {
-    const modal = document.getElementById('adminModal');
-    const usernameInput = document.getElementById('adminUsername');
-    const passwordInput = document.getElementById('adminPassword');
-    if (modal) modal.classList.remove('active');
-    if (usernameInput) usernameInput.value = '';
-    if (passwordInput) passwordInput.value = '';
-    }
-
-
-    adminLogin() {
-        const usernameInput = document.getElementById('adminUsername');
-        const passwordInput = document.getElementById('adminPassword');
-        
-        if (!usernameInput || !passwordInput) return;
-        
-        const username = usernameInput.value;
-        const password = passwordInput.value;
-
-        if (username === 'sam' && password === '2525') {
-            this.hideAdminModal();
-            this.showAdminDashboard();
-        } else {
-            alert('Invalid credentials. Please try again.');
-        }   
-
-    }
-
-    adminLogout() {
-        this.showScreen('welcomeScreen');
-    }
-
-    showAdminDashboard() {
-        try {
-            const results = JSON.parse(localStorage.getItem('IKSQuizResults') || '[]');
-            
-            const elements = {
-                totalStudents: document.getElementById('totalStudents'),
-                averageScore: document.getElementById('averageScore'),
-                completionRate: document.getElementById('completionRate'),
-                studentTableBody: document.getElementById('studentTableBody')
-            };
-
-            if (elements.totalStudents) {
-                elements.totalStudents.textContent = results.length;
-            }
-            
-            if (elements.averageScore) {
-                const averageScore = results.length > 0 
-                    ? Math.round(results.reduce((sum, r) => sum + r.score, 0) / results.length)
-                    : 0;
-                elements.averageScore.textContent = `${averageScore}%`;
-            }
-            
-            if (elements.completionRate) {
-                const completionRate = results.length > 0 
-                    ? Math.round((results.filter(r => r.correct + r.wrong + r.unanswered === 100).length / results.length) * 100)
-                    : 0;
-                elements.completionRate.textContent = `${completionRate}%`;
-            }
-
-            if (elements.studentTableBody) {
-                elements.studentTableBody.innerHTML = '';
-
-                results.slice(-20).reverse().forEach(result => {
-                    const row = document.createElement('tr');
-                    row.innerHTML = `
-                        <td>${result.name}</td>
-                        <td>${result.score}%</td>
-                        <td>${result.correct}</td>
-                        <td>${result.wrong}</td>
-                        <td>${result.unanswered}</td>
-                        <td>${Math.floor(result.timeTaken / 60)}:${(result.timeTaken % 60).toString().padStart(2, '0')}</td>
-                        <td>${result.date}</td>
-                    `;
-                    elements.studentTableBody.appendChild(row);
-                });
-            }
-
-            this.showScreen('adminScreen');
-        } catch (error) {
-            console.error('Error loading admin dashboard:', error);
-            alert('Error loading dashboard data.');
-        }
-    }
-
-    exportCSV() {
-        try {
-            const results = JSON.parse(localStorage.getItem('IKSQuizResults') || '[]');
-            
-            if (results.length === 0) {
-                alert('No data to export.');
-                return;
-            }
-
-            const headers = ['Name', 'Score (%)', 'Correct', 'Wrong', 'Unanswered', 'Time Taken', 'Date'];
-            const csvContent = [
-                headers.join(','),
-                ...results.map(result => [
-                    `"${result.name}"`,
-                    result.score,
-                    result.correct,
-                    result.wrong,
-                    result.unanswered,
-                    `"${Math.floor(result.timeTaken / 60)}:${(result.timeTaken % 60).toString().padStart(2, '0')}"`,
-                    `"${result.date}"`
-                ].join(','))
-            ].join('\n');
-
-            const blob = new Blob([csvContent], { type: 'text/csv' });
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `IKS_quiz_results_${new Date().toISOString().split('T')[0]}.csv`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            window.URL.revokeObjectURL(url);
-        } catch (error) {
-            console.error('Error exporting CSV:', error);
-            alert('Error exporting data.');
-        }
-    }
-
-    showScreen(screenId) {
-        document.querySelectorAll('.screen').forEach(screen => {
-            screen.classList.remove('active');
-        });
-        
-        const targetScreen = document.getElementById(screenId);
-        if (targetScreen) {
-            targetScreen.classList.add('active');
-        }
+    showScreen(id) {
+        document.querySelectorAll('.screen').forEach(sc => sc.classList.remove('active'));
+        this.$(id).classList.add('active');
+        window.scrollTo(0, 0);
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    new IKSQuizApp();
-});
+document.addEventListener('DOMContentLoaded', () => { new IKSQuizApp(); });

@@ -11,24 +11,16 @@
         <div class="container">
             <div class="welcome-content">
                 <h1 class="welcome-title">IKS SEE Quiz</h1>
-                <p class="welcome-subtitle">Comprehensive Assessment from 3 Units </p>
-                
+                <p class="welcome-subtitle">Comprehensive Assessment from 3 Units of IKS | Sem End Exams of NMAMIT</p>
+
                 <div class="info-cards">
                     <div class="info-card">
                         <div class="info-icon">📘</div>
                         <div class="info-text">290 Questions</div>
                     </div>
                     <div class="info-card">
-                        <div class="info-icon">🎲</div>
-                        <div class="info-text">100 Random Each Attempt</div>
-                    </div>
-                    <div class="info-card">
-                        <div class="info-icon">⏰</div>
-                        <div class="info-text">60 Minutes</div>
-                    </div>
-                    <div class="info-card">
                         <div class="info-icon">🔀</div>
-                        <div class="info-text">Shuffled Options</div>
+                        <div class="info-text">Shuffled Questions</div>
                     </div>
                 </div>
 
@@ -37,15 +29,28 @@
                     <input type="text" id="studentName" class="form-control" placeholder="Your Name" required>
                 </div>
 
+
+                <div class="mode-label">Choose a Mode</div>
+                <div class="mode-cards">
+                    <button type="button" class="mode-card" data-mode="rapid" aria-pressed="false">
+                        <div class="mode-icon">⚡</div>
+                        <div class="mode-name">Rapid</div>
+                        <div class="mode-desc">All 290 questions in shuffled order, no timer. Tap an option and the correct answer shows instantly, then move on to the next.</div>
+                    </button>
+                    <button type="button" class="mode-card selected" data-mode="mock" aria-pressed="true">
+                        <div class="mode-icon">📝</div>
+                        <div class="mode-name">Exam Mode</div>
+                        <div class="mode-desc">100 random questions in 60 minutes with shuffled options. Move back and forth freely; answers and score are shown at the end.</div>
+                    </button>
+                </div>
+
                 <button id="startQuizBtn" class="btn btn--primary btn--lg btn--full-width">
                     Begin IKS Quiz
                 </button>
 
                 <div class="footer-credit">
-                    Built with ❤️ by <span class="highlight">Samridh Shetty</span>
+                    Built with ❤️ by <a class="highlight" href="https://www.linkedin.com/in/samridhxshetty/" target="_blank" rel="noopener noreferrer">Samridh Shetty</a>
                 </div>
-
-                <button id="adminLoginBtn" class="admin-link">Admin Dashboard</button>
             </div>
         </div>
     </div>
@@ -56,8 +61,8 @@
                 <div class="quiz-info">
                     <span id="questionCounter">Question 1 of 100</span>
                     <div class="randomization-indicators">
-                        <span class="indicator">🎲 Random Selection</span>
-                        <span class="indicator">🔀 Options Shuffled</span>
+                        <span class="indicator" id="modeIndicator">📝 Exam Mode</span>
+                        <span class="indicator" id="shuffleIndicator">🎲 Random 100 · Options Shuffled</span>
                     </div>
                 </div>
                 <div class="timer-container">
@@ -108,7 +113,7 @@
                         <div class="stat-value" id="wrongCount">0</div>
                         <div class="stat-label">Wrong</div>
                     </div>
-                    <div class="stat-card unanswered">
+                    <div class="stat-card unanswered" id="unansweredCard">
                         <div class="stat-icon">❓</div>
                         <div class="stat-value" id="unansweredCount">0</div>
                         <div class="stat-label">Unanswered</div>
@@ -142,44 +147,6 @@
 
             <div class="review-actions">
                 <button id="backToResultsBtn" class="btn btn--primary">← Back</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="adminScreen" class="screen">
-        <div class="container">
-            <div class="admin-header">
-                <h2>SCR Admin Dashboard</h2>
-                <button id="logoutBtn" class="btn btn--outline">Logout</button>
-            </div>
-
-            <div class="admin-table-container">
-                <table class="admin-table">
-                    <thead>
-                        <tr>
-                            <th>Name</th>
-                            <th>Score</th>
-                            <th>Correct</th>
-                            <th>Wrong</th>
-                            <th>Unanswered</th>
-                        </tr>
-                    </thead>
-                    <tbody id="studentTableBody"></tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <div id="adminModal" class="modal">
-        <div class="modal-content">
-            <h2>Admin Login</h2>
-            <label>Username</label>
-            <input type="text" id="adminUsername" placeholder="Enter admin username">
-            <label>Password</label>
-            <input type="password" id="adminPassword" placeholder="Enter admin password">
-            <div class="modal-actions">
-              <button id="adminLoginSubmit" class="btn btn--primary">Login</button>
-              <button id="adminModalClose" class="btn btn--outline">Cancel</button>
             </div>
         </div>
     </div>
